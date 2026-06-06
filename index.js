@@ -4,6 +4,24 @@ const http = require('node:http');
 const fs = require('node:fs');
 const router = require('./lib/router');
 
+function findHtpasswdPath() {
+  const candidates = [
+    process.env.HTPASSWD_PATH,
+    './users.htpasswd',
+    '/etc/secrets/users.htpasswd',
+  ].filter(Boolean);
+
+  return candidates.find((path) => fs.existsSync(path));
+}
+
+function normalizeBcryptHash(hash) {
+  // Apache htpasswd can emit $2y$ hashes. bcrypt for Node expects $2a$ or $2b$.
+  if (hash.startsWith('$2y$')) {
+    return `$2b$${hash.slice(4)}`;
+  }
+  return hash;
+}
+
 // Basic認証ミドルウェア
 function basicAuth(req, res) {
   const authHeader = req.headers['authorization'];
@@ -16,8 +34,8 @@ function basicAuth(req, res) {
   req.user = username;
 
   // htpasswdファイルで認証
-  const htpasswdPath = './users.htpasswd';
-  if (!fs.existsSync(htpasswdPath)) return false;
+  const htpasswdPath = findHtpasswdPath();
+  if (!htpasswdPath) return false;
 
   const lines = fs.readFileSync(htpasswdPath, 'utf8').split('\n');
   const bcrypt = require('bcrypt');
@@ -27,7 +45,7 @@ function basicAuth(req, res) {
     const [fileUser, fileHash] = line.split(':');
     if (fileUser === username) {
       try {
-        return bcrypt.compareSync(password, fileHash);
+        return bcrypt.compareSync(password, normalizeBcryptHash(fileHash));
       } catch (e) {
         return false;
       }
