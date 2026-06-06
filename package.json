@@ -1,0 +1,22 @@
+{
+  "name": "taskboard",
+  "version": "1.0.0",
+  "description": "簡易タスク管理アプリ",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test test/test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.14.0",
+    "bcrypt": "^5.1.1",
+    "cookies": "^0.9.1",
+    "dayjs": "^1.11.10",
+    "pug": "^3.0.3",
+    "prisma": "^5.14.0"
+  },
+  "devDependencies": {}
+}

@@ -1,0 +1,193 @@
+doctype html
+html(lang='ja' data-bs-theme=currentTheme)
+  head
+    meta(charset='UTF-8')
+    meta(name='viewport' content='width=device-width, initial-scale=1')
+    title TaskBoard — タスク管理
+    meta(name='description' content='シンプルなチームタスク管理アプリ。Todo/Done の切り替えや期限管理ができます。')
+    link(rel='stylesheet' href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css')
+    link(rel='stylesheet' href='https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css')
+    link(rel='stylesheet' href='/style.css')
+
+  body.container-fluid
+    //- ===== ナビゲーションバー =====
+    nav.navbar.navbar-expand-lg.fixed-top.px-3.shadow-sm(class=currentTheme === 'dark' ? 'navbar-dark bg-dark' : 'navbar-light bg-white')
+      a.navbar-brand.fw-bold(href='/tasks')
+        i.bi-kanban-fill.me-2
+        | TaskBoard
+      .ms-auto.d-flex.align-items-center.gap-2
+        span.text-muted.small.me-1
+          i.bi-person-fill.me-1
+          | #{user}
+        .dropdown
+          button.btn.btn-sm.btn-outline-secondary.dropdown-toggle(type='button' data-bs-toggle='dropdown')
+            i.bi-three-dots
+          ul.dropdown-menu.dropdown-menu-end
+            li
+              - const themeText = (currentTheme === 'light' ? 'ダークモードに切り替え' : 'ライトモードに切り替え')
+              a.dropdown-item(href='/changeTheme')
+                i.bi-moon-stars.me-2
+                | #{themeText}
+            li: hr.dropdown-divider
+            li
+              a.dropdown-item.text-danger(href='#' onclick='logout()')
+                i.bi-box-arrow-right.me-2
+                | ログアウト
+
+    //- ===== メインコンテンツ =====
+    main#main-content.pt-5.mt-3
+
+      //- 完了率バー
+      .row.mb-3
+        .col-12
+          .card.shadow-sm
+            .card-body.py-2
+              .d-flex.justify-content-between.align-items-center.mb-1
+                span.fw-semibold
+                  i.bi-bar-chart-fill.me-2.text-primary
+                  | 完了率
+                span.badge.bg-primary.fs-6 #{completionRate}%
+              .progress(style='height: 12px;')
+                .progress-bar.progress-bar-striped.progress-bar-animated(
+                  role='progressbar'
+                  style=`width: ${completionRate}%;`
+                  aria-valuenow=completionRate
+                  aria-valuemin='0'
+                  aria-valuemax='100'
+                )
+              .text-muted.small.mt-1
+                | 全 #{total} 件中 #{done} 件完了
+
+      //- 担当者フィルター
+      .row.mb-3
+        .col-12.col-md-4
+          .input-group.input-group-sm
+            span.input-group-text
+              i.bi-funnel-fill
+            select#assignee-filter.form-select(onchange='filterByAssignee(this.value)')
+              option(value='all') 全員のタスク
+              each a in assignees
+                option(value=a) #{a}
+
+      //- タスク一覧
+      if tasks.length === 0
+        .text-center.py-5.text-muted
+          i.bi-inbox.display-4
+          p.mt-2 まだタスクがありません。下のフォームから追加しましょう！
+      else
+        .row.g-3#task-list
+          each task in tasks
+            - const cardBorder = task.status === 'done' ? 'border-success' : (task.isOverdue ? 'border-danger' : '')
+            - const isMine = task.postedBy === user || user === 'admin'
+            .col-12.col-md-6.col-lg-4.task-card(data-assignee=task.assignee)
+              .card.h-100.shadow-sm(class=cardBorder)
+                .card-body
+                  //- ステータスバッジ + タイトル
+                  .d-flex.justify-content-between.align-items-start.mb-2
+                    h5.card-title.mb-0
+                      if task.status === 'done'
+                        span.badge.bg-success.me-2 ✅ Done
+                      else if task.isOverdue
+                        span.badge.bg-danger.me-2 🔴 期限切れ
+                      else
+                        span.badge.bg-warning.text-dark.me-2 📋 Todo
+                      | #{task.title}
+                    //- 担当者バッジ
+                    span.badge.bg-secondary.ms-1 #{task.assignee}
+
+                  //- 説明文
+                  if task.description
+                    p.card-text.text-muted.small #{task.description}
+
+                  //- 期限
+                  if task.relativeDueDate
+                    p.card-text.small.mb-1
+                      i.bi-calendar-event.me-1
+                      span(
+                        data-bs-toggle='tooltip'
+                        data-bs-placement='top'
+                        title=task.absoluteDueDate
+                        class=task.isOverdue ? 'text-danger fw-bold' : 'text-muted'
+                      ) #{task.relativeDueDate}が期限
+
+                  //- 投稿日
+                  p.card-text
+                    small.text-muted
+                      i.bi-clock.me-1
+                      | #{task.relativeCreatedAt}に作成
+
+                //- フッター（ボタン群）
+                .card-footer.d-flex.gap-2.flex-wrap
+
+                  //- Todo/Done切り替えボタン（本人 or admin）
+                  if isMine
+                    form(method='post' action='/tasks/toggle')
+                      input(type='hidden' name='id' value=task.id)
+                      input(type='hidden' name='oneTimeToken' value=oneTimeToken)
+                      if task.status === 'todo'
+                        button.btn.btn-sm.btn-success(type='submit')
+                          i.bi-check2-circle.me-1
+                          | Doneにする
+                      else
+                        button.btn.btn-sm.btn-outline-warning(type='submit')
+                          i.bi-arrow-counterclockwise.me-1
+                          | Todoに戻す
+
+                  //- 削除ボタン（本人 or admin）
+                  if isMine
+                    form(method='post' action='/tasks/delete')
+                      input(type='hidden' name='id' value=task.id)
+                      input(type='hidden' name='oneTimeToken' value=oneTimeToken)
+                      button.btn.btn-sm.btn-outline-danger(
+                        type='submit'
+                        onclick='return confirm("このタスクを削除しますか？")'
+                      )
+                        i.bi-trash3.me-1
+                        | 削除
+
+    //- ===== タスク追加フォーム（fixed-bottom）=====
+    .fixed-bottom.p-3.shadow-lg(class=currentTheme === 'dark' ? 'bg-dark' : 'bg-light')
+      form#add-task-form(method='post' action='/tasks').container-fluid
+        input(type='hidden' name='oneTimeToken' value=oneTimeToken)
+        .row.g-2.align-items-end
+          .col-12.col-md-5
+            label.form-label.small.fw-semibold.mb-1(for='task-title')
+              i.bi-pencil-fill.me-1
+              | タスク名 *
+            textarea#task-title.form-control.form-control-sm(
+              name='title'
+              rows='2'
+              placeholder='タスク名を入力（Ctrl+Enterで送信）'
+              required
+            )
+          .col-6.col-md-3
+            label.form-label.small.fw-semibold.mb-1(for='task-desc')
+              i.bi-card-text.me-1
+              | 詳細（任意）
+            input#task-desc.form-control.form-control-sm(
+              type='text'
+              name='description'
+              placeholder='詳細メモ'
+            )
+          .col-6.col-md-2
+            label.form-label.small.fw-semibold.mb-1(for='task-due')
+              i.bi-calendar-event.me-1
+              | 期限（任意）
+            input#task-due.form-control.form-control-sm(
+              type='date'
+              name='dueDate'
+            )
+          .col-12.col-md-2
+            button#submit-btn.btn.btn-primary.w-100(type='submit')
+              i.bi-plus-circle-fill.me-1
+              | 追加
+
+    script(src='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js')
+    script(src='/taskboard.js')
+    script.
+      // ログアウト: Basic認証をクリア
+      function logout() {
+        fetch('/tasks', { headers: { 'Authorization': 'Basic ' + btoa('logout:logout') } })
+          .catch(() => {});
+        setTimeout(() => { location.href = '/tasks'; }, 200);
+      }

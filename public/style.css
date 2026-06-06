@@ -1,0 +1,42 @@
+/* TaskBoard カスタムスタイル */
+
+/* コンテンツ余白（fixed-top + fixed-bottom 対応）*/
+body.container-fluid {
+  padding-top: 75px;
+  padding-bottom: 160px;
+}
+
+/* カードテキストの改行対応（XSS対策でエスケープを使うためCSSで改行） */
+.card-text {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* タスクカードのホバーエフェクト */
+.task-card .card {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.task-card .card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+}
+
+/* 完了済みタスクは少し薄く */
+.border-success .card-body {
+  opacity: 0.75;
+}
+
+/* プログレスバーのアニメーション */
+.progress-bar {
+  transition: width 0.6s ease;
+}
+
+/* フォームの fixed-bottom を少し上げる */
+.fixed-bottom {
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+/* 即時スクロール（Bootstrapのスムーズスクロールを無効化） */
+:root {
+  scroll-behavior: auto;
+}
