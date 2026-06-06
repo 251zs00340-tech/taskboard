@@ -42,7 +42,11 @@ function basicAuth(req, res) {
   const password = decoded.slice(username.length + 1);
 
   for (const line of lines) {
-    const [fileUser, fileHash] = line.split(':');
+    const separatorIndex = line.indexOf(':');
+    if (separatorIndex === -1) continue;
+
+    const fileUser = line.slice(0, separatorIndex).trim();
+    const fileHash = line.slice(separatorIndex + 1).trim();
     if (fileUser === username) {
       try {
         return bcrypt.compareSync(password, normalizeBcryptHash(fileHash));
